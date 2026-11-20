@@ -133,6 +133,22 @@ export default function Appointments() {
               </View>
               <Text style={[styles.emptyText, { color: palette.text }]}>Aucun rendez-vous {activeTab === 'upcoming' ? 'à venir' : 'passé'}.</Text>
               <Text style={[styles.emptySub, { color: palette.textMuted }]}>Cliquez sur '+' pour planifier une consultation.</Text>
+              
+              <TouchableOpacity 
+                style={{ marginTop: 24, borderRadius: radius.pill, overflow: 'hidden', ...shadows.soft }} 
+                onPress={() => setModalVisible(true)}
+                activeOpacity={0.85}
+              >
+                <LinearGradient 
+                  colors={activeGradients.primary} 
+                  start={{ x: 0, y: 0 }} 
+                  end={{ x: 1, y: 0 }}
+                  style={{ paddingVertical: 16, paddingHorizontal: 32, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                  <Ionicons name="add-circle-outline" size={20} color="#FFF" />
+                  <Text style={{ color: '#FFF', fontSize: 15, fontWeight: '700' }}>Planifier une consultation</Text>
+                </LinearGradient>
+              </TouchableOpacity>
             </AnimatedView>
           ) : (
             displayed.map((a, index) => {

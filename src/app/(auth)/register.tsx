@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator, Keyboard, TouchableWithoutFeedback,
-  Animated, Easing, Dimensions, Pressable,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -51,7 +51,16 @@ export default function Register() {
   const [confirm, setConfirm] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  
+  const [nameError, setNameError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [dobError, setDobError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+  const [globalError, setGlobalError] = useState('');
+
+  const [termsModalVisible, setTermsModalVisible] = useState(false);
+  const [termsType, setTermsType] = useState<'cgu' | 'privacy'>('cgu');
 
   const strength = Math.min(
     4,
@@ -61,31 +70,81 @@ export default function Register() {
       (/[^A-Za-z0-9]/.test(password) ? 1 : 0)
   );
 
-
   const onSubmit = async () => {
-    if (!name.trim() || !email.trim() || !password || !dateOfBirth.trim()) return setError('Veuillez remplir tous les champs.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) return setError('Utilisez le format AAAA-MM-JJ pour la date de naissance.');
-    const parsedDob = new Date(`${dateOfBirth}T00:00:00.000Z`);
-    if (Number.isNaN(parsedDob.getTime()) || parsedDob >= new Date() || parsedDob.toISOString().slice(0, 10) !== dateOfBirth) return setError('Veuillez saisir une date de naissance valide.');
-    if (password !== confirm) return setError('Les mots de passe ne correspondent pas.');
-    if (!accepted) return setError("Veuillez accepter les conditions d'utilisation.");
+    let isValid = true;
+    setNameError(''); setEmailError(''); setDobError(''); setPasswordError(''); setConfirmError(''); setGlobalError('');
 
-    setError('');
+    if (!name.trim()) { 
+      setNameError('Le nom complet est requis.'); 
+      isValid = false; 
+    }
+
+    if (!email.trim()) {
+      setEmailError("L'adresse email est requise."); 
+      isValid = false;
+    } else if (/\s/.test(email)) {
+      setEmailError("L'adresse email ne doit pas contenir d'espaces."); 
+      isValid = false;
+    } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+      setEmailError("Format d'email invalide (ex: nom@domaine.com)."); 
+      isValid = false;
+    }
+
+    if (!dateOfBirth.trim()) {
+      setDobError('La date de naissance est requise.'); 
+      isValid = false;
+    } else if (!/^\d{2}-\d{2}-\d{4}$/.test(dateOfBirth)) {
+      setDobError('Format invalide. Utilisez JJ-MM-AAAA (ex: 05-10-2004).'); 
+      isValid = false;
+    } else {
+      const [day, month, year] = dateOfBirth.split('-');
+      const parsedDob = new Date(`${year}-${month}-${day}`);
+      if (Number.isNaN(parsedDob.getTime()) || parsedDob >= new Date()) {
+        setDobError('Date invalide ou dans le futur.'); 
+        isValid = false;
+      }
+    }
+
+    if (password.length < 8) {
+      setPasswordError('Le mot de passe doit faire au moins 8 caractères.'); 
+      isValid = false;
+    } else if (!/[A-Z]/.test(password)) {
+      setPasswordError('Ajoutez au moins une majuscule.'); 
+      isValid = false;
+    } else if (!/[0-9]/.test(password)) {
+      setPasswordError('Ajoutez au moins un chiffre.'); 
+      isValid = false;
+    }
+
+    if (password !== confirm) {
+      setConfirmError('Les mots de passe ne correspondent pas.'); 
+      isValid = false;
+    }
+
+    if (!accepted) {
+      setGlobalError("Veuillez accepter les conditions d'utilisation."); 
+      isValid = false;
+    }
+
+    if (!isValid) return;
+
     setLoading(true);
+    
+    const [day, month, year] = dateOfBirth.split('-');
+    const formattedDate = `${year}-${month}-${day}`;
 
     const result = await register({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password,
-      dateOfBirth,
+      dateOfBirth: formattedDate,
     });
-
     setLoading(false);
 
     if (result.success) {
       router.replace('/(tabs)/dashboard');
     } else {
-      setError(result.message || "Impossible de créer le compte.");
+      setGlobalError(result.message || "Impossible de créer le compte.");
     }
   };
 
@@ -107,29 +166,44 @@ export default function Register() {
 
             <BlurView intensity={50} tint="light" style={styles.card}>
               <Field icon="person-outline" placeholder="Nom complet" value={name} onChangeText={setName} autoCapitalize="words" />
-              <Field icon="mail-outline" placeholder="Adresse email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-              <Field icon="calendar-outline" placeholder="Date de naissance (AAAA-MM-JJ)" value={dateOfBirth} onChangeText={setDateOfBirth} />
-              <Field icon="lock-closed-outline" placeholder="Mot de passe" value={password} onChangeText={setPassword} secure />
+              {!!nameError && <Text style={styles.errorText}>{nameError}</Text>}
 
+              <Field icon="mail-outline" placeholder="Adresse email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+              {!!emailError && <Text style={styles.errorText}>{emailError}</Text>}
+
+              <Field icon="calendar-outline" placeholder="Date de naissance (JJ-MM-AAAA)" value={dateOfBirth} onChangeText={setDateOfBirth} />
+              {!!dobError && <Text style={styles.errorText}>{dobError}</Text>}
+
+              <Field icon="lock-closed-outline" placeholder="Mot de passe" value={password} onChangeText={setPassword} secure />
               <View style={styles.strengthRow}>
                 {[0, 1, 2, 3].map((i) => (
                   <View key={i} style={[styles.strengthBar, { backgroundColor: i < strength ? colors.primary : 'rgba(47,74,53,0.12)' }]} />
                 ))}
               </View>
+              {!!passwordError && <Text style={styles.errorText}>{passwordError}</Text>}
 
               <Field icon="shield-checkmark-outline" placeholder="Confirmer le mot de passe" value={confirm} onChangeText={setConfirm} secure />
+              {!!confirmError && <Text style={styles.errorText}>{confirmError}</Text>}
 
-              <TouchableOpacity style={styles.checkRow} onPress={() => setAccepted((a) => !a)} activeOpacity={0.8}>
-                <View style={[styles.checkbox, accepted && styles.checkboxOn]}>
-                  {accepted && <Ionicons name="checkmark" size={14} color="#fff" />}
-                </View>
+              <View style={styles.checkRow}>
+                <TouchableOpacity style={styles.checkbox} onPress={() => setAccepted((a) => !a)}>
+                  <View style={[styles.checkbox, accepted && styles.checkboxOn]}>
+                    {accepted && <Ionicons name="checkmark" size={14} color="#fff" />}
+                  </View>
+                </TouchableOpacity>
                 <Text style={styles.checkText}>
-                  J'accepte les <Text style={styles.link}>conditions d'utilisation</Text> et la{' '}
-                  <Text style={styles.link}>politique de confidentialité</Text>
+                  J'accepte les{' '}
+                  <Text style={styles.link} onPress={() => { setTermsType('cgu'); setTermsModalVisible(true); }}>
+                    conditions d'utilisation
+                  </Text>{' '}
+                  et la{' '}
+                  <Text style={styles.link} onPress={() => { setTermsType('privacy'); setTermsModalVisible(true); }}>
+                    politique de confidentialité
+                  </Text>
                 </Text>
-              </TouchableOpacity>
+              </View>
 
-              {!!error && <Text style={styles.error}>{error}</Text>}
+              {!!globalError && <Text style={styles.globalError}>{globalError}</Text>}
 
               <TouchableOpacity activeOpacity={0.85} onPress={onSubmit} disabled={loading}>
                 <LinearGradient colors={gradients.primary} style={[styles.button, shadows.strong]}>
@@ -151,6 +225,32 @@ export default function Register() {
         </KeyboardAvoidingView>
         </TouchableWithoutFeedback>
       </LinearGradient>
+
+      <Modal visible={termsModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              {termsType === 'cgu' ? "Conditions d'utilisation" : 'Politique de confidentialité'}
+            </Text>
+            <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalText}>
+                {termsType === 'cgu' 
+                  ? "Bienvenue sur MediNova. En utilisant cette application, vous acceptez que les informations fournies par l'assistant IA ne remplacent en aucun cas l'avis d'un professionnel de santé. Vous êtes responsable de l'exactitude des données saisies. MediNova se réserve le droit de suspendre un compte en cas d'utilisation abusive."
+                  : "Vos données personnelles et médicales sont chiffrées et stockées de manière sécurisée. Nous ne partageons jamais vos informations avec des tiers sans votre consentement. Conformément au RGPD, vous disposez d'un droit d'accès, de modification et de suppression totale de vos données directement depuis l'application."}
+              </Text>
+            </ScrollView>
+            <TouchableOpacity style={styles.modalBtn} onPress={() => { setTermsModalVisible(false); setAccepted(true); }}>
+              <LinearGradient colors={gradients.primary} style={styles.modalBtnInner}>
+                <Text style={styles.modalBtnText}>J'ai lu et j'accepte</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalClose} onPress={() => setTermsModalVisible(false)}>
+              <Text style={styles.modalCloseText}>Fermer</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -172,11 +272,21 @@ const styles = StyleSheet.create({
   checkboxOn: { backgroundColor: colors.primary },
   checkText: { flex: 1, ...typography.caption, color: colors.textMuted, lineHeight: 18 },
   link: { color: colors.primaryDark, fontWeight: '700' },
-  error: { color: colors.danger, ...typography.caption, marginBottom: spacing.sm },
+  errorText: { color: colors.danger, fontSize: 12, marginTop: -8, marginBottom: 12, marginLeft: 8, fontWeight: '600' },
+  globalError: { color: colors.danger, ...typography.caption, marginBottom: spacing.sm, textAlign: 'center' },
   button: { height: 58, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3 },
   arrow: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.lg, marginBottom: spacing.lg },
   footerText: { color: colors.textMuted, ...typography.body },
   footerLink: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
+  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
+  modalContent: { width: '100%', backgroundColor: colors.primaryDeeper, borderRadius: radius.xl, padding: spacing.xl, ...shadows.strong },
+  modalTitle: { ...typography.title, color: '#FFFFFF', marginBottom: spacing.md },
+  modalText: { ...typography.body, color: 'rgba(255,255,255,0.8)', lineHeight: 22, marginBottom: spacing.lg },
+  modalBtn: { width: '100%', borderRadius: radius.pill, overflow: 'hidden', marginTop: spacing.md },
+  modalBtnInner: { height: 56, alignItems: 'center', justifyContent: 'center' },
+  modalBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  modalClose: { marginTop: spacing.md, padding: spacing.sm, alignItems: 'center' },
+  modalCloseText: { color: 'rgba(255,255,255,0.6)', ...typography.body },
 });
