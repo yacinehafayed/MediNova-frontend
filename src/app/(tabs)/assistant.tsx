@@ -89,9 +89,6 @@ export default function Assistant() {
                 </View>
               </View>
             </View>
-            <TouchableOpacity style={[styles.menuBtn, isDark && { backgroundColor: palette.surface },]}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={palette.primaryDark} />
-            </TouchableOpacity>
           </View>
 
           {/* CHAT */}
@@ -183,10 +180,6 @@ export default function Assistant() {
 
           <View style={styles.inputContainer}>
             <BlurView intensity={isDark ? 25 : 60} tint={isDark ? 'dark' : 'light'} style={[ styles.inputArea, isDark && { backgroundColor: palette.surface, borderColor: palette.glassBorder, }, ]}>
-              <TouchableOpacity style={styles.attachBtn}>
-                <Ionicons name="add" size={24} color={palette.textMuted} />
-              </TouchableOpacity>
-
               <TextInput
                 style={[styles.input, { color: palette.text }]}
                 placeholder="Posez votre question..."
